@@ -1,0 +1,1188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Finança · AI</title>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js"></script>
+  <style>
+    /* ============================================================
+       DESIGN TOKENS
+    ============================================================ */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:         #0a0b0d;
+      --surface:    #12141a;
+      --surface2:   #1a1d25;
+      --border:     #22252f;
+      --muted:      #353a48;
+      --text:       #ecedf2;
+      --sub:        #6b7080;
+      --green:      #34d399;
+      --red:        #f87171;
+      --gold:       #fbbf24;
+      --blue:       #60a5fa;
+      --purple:     #a78bfa;
+      --green-bg:   rgba(52,211,153,.1);
+      --red-bg:     rgba(248,113,113,.1);
+      --gold-bg:    rgba(251,191,36,.1);
+      --blue-bg:    rgba(96,165,250,.1);
+      --radius:     12px;
+      --font-head:  'DM Serif Display', Georgia, serif;
+      --font-mono:  'DM Mono', 'Courier New', monospace;
+    }
+
+    html { font-size: 15px; scroll-behavior: smooth; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-mono);
+      min-height: 100vh;
+    }
+
+    /* ============================================================
+       LAYOUT
+    ============================================================ */
+    .app      { max-width: 1040px; margin: 0 auto; padding: 2rem 1.25rem 5rem; }
+    .grid-2   { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+    @media(max-width: 680px){ .grid-2 { grid-template-columns: 1fr; } }
+
+    /* ============================================================
+       HEADER
+    ============================================================ */
+    header {
+      display: flex; align-items: center; justify-content: space-between;
+      flex-wrap: wrap; gap: 1rem;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 1.5rem; margin-bottom: 2rem;
+    }
+    header h1 {
+      font-family: var(--font-head); font-size: 2.1rem; font-weight: 400;
+      letter-spacing: -.5px;
+    }
+    header h1 span { color: var(--green); font-style: italic; }
+    .header-sub { font-size: .72rem; color: var(--sub); letter-spacing: .08em; text-transform: uppercase; }
+
+    /* ============================================================
+       AI IMPORT PANEL  ← THE NEW CENTERPIECE
+    ============================================================ */
+    .ai-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.5rem;
+      margin-bottom: 2rem;
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* animated gradient bar across top */
+    .ai-panel::before {
+      content: '';
+      position: absolute; top: 0; left: 0; right: 0; height: 2px;
+      background: linear-gradient(90deg, var(--green), var(--blue), var(--purple), var(--green));
+      background-size: 200% 100%;
+      animation: shimmer 3s linear infinite;
+    }
+    @keyframes shimmer { to { background-position: -200% 0; } }
+
+    .ai-panel-header {
+      display: flex; align-items: center; gap: .75rem; margin-bottom: 1.25rem;
+    }
+    .ai-icon {
+      width: 36px; height: 36px; border-radius: 8px;
+      background: linear-gradient(135deg, var(--green), var(--blue));
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.1rem; flex-shrink: 0;
+    }
+    .ai-panel-title { font-family: var(--font-head); font-size: 1.25rem; }
+    .ai-panel-sub   { font-size: .72rem; color: var(--sub); margin-top: .1rem; }
+
+    /* upload zone */
+    .upload-zone {
+      border: 1.5px dashed var(--muted);
+      border-radius: 10px;
+      padding: 2rem;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color .2s, background .2s;
+      position: relative;
+    }
+    .upload-zone:hover, .upload-zone.drag-over {
+      border-color: var(--green);
+      background: var(--green-bg);
+    }
+    .upload-zone input[type="file"] {
+      position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%;
+    }
+    .upload-icon   { font-size: 2rem; margin-bottom: .5rem; }
+    .upload-text   { font-size: .85rem; color: var(--sub); }
+    .upload-text strong { color: var(--text); }
+
+    /* preview strip */
+    #preview-strip {
+      display: none; margin-top: 1rem; gap: .75rem; flex-wrap: wrap;
+      align-items: flex-start;
+    }
+    #preview-strip.visible { display: flex; }
+    .preview-thumb {
+      position: relative; width: 80px; height: 80px;
+      border-radius: 8px; overflow: hidden; border: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .preview-thumb img { width: 100%; height: 100%; object-fit: cover; }
+    .preview-thumb .remove-img {
+      position: absolute; top: 2px; right: 2px;
+      background: rgba(0,0,0,.7); border: none; color: #fff;
+      border-radius: 50%; width: 18px; height: 18px;
+      font-size: .65rem; cursor: pointer; display: flex;
+      align-items: center; justify-content: center;
+    }
+    .preview-info { font-size: .78rem; color: var(--sub); align-self: center; }
+
+    .ai-actions {
+      display: flex; gap: .75rem; margin-top: 1.25rem; flex-wrap: wrap;
+      align-items: center;
+    }
+
+    /* ============================================================
+       BUTTONS
+    ============================================================ */
+    .btn {
+      border: none; border-radius: 8px;
+      font-family: var(--font-mono); font-size: .78rem;
+      font-weight: 500; letter-spacing: .05em;
+      text-transform: uppercase; padding: .65rem 1.3rem;
+      cursor: pointer; transition: opacity .15s, transform .1s;
+      white-space: nowrap;
+    }
+    .btn:active { transform: scale(.97); }
+    .btn:hover  { opacity: .88; }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--green), #059669);
+      color: #061b12;
+    }
+    .btn-secondary {
+      background: var(--surface2); color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .btn-danger {
+      background: none; color: var(--red);
+      border: 1px solid rgba(248,113,113,.25);
+      padding: .3rem .6rem; font-size: .7rem;
+    }
+    .btn-danger:hover { background: var(--red-bg); }
+    .btn-sm { padding: .4rem .8rem; font-size: .72rem; }
+
+    /* ============================================================
+       LOADING STATE
+    ============================================================ */
+    #ai-loading {
+      display: none;
+      align-items: center; gap: .75rem;
+      font-size: .82rem; color: var(--sub);
+    }
+    #ai-loading.visible { display: flex; }
+    .spinner {
+      width: 18px; height: 18px;
+      border: 2px solid var(--muted);
+      border-top-color: var(--green);
+      border-radius: 50%;
+      animation: spin .7s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ============================================================
+       AI RESULT PREVIEW TABLE
+    ============================================================ */
+    #ai-result-area { display: none; margin-top: 1.5rem; }
+    #ai-result-area.visible { display: block; }
+
+    .result-header {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: .75rem; flex-wrap: wrap; gap: .5rem;
+    }
+    .result-title {
+      font-size: .72rem; text-transform: uppercase;
+      letter-spacing: .08em; color: var(--sub);
+    }
+    .badge-count {
+      background: var(--green-bg); color: var(--green);
+      border-radius: 20px; padding: .2rem .65rem;
+      font-size: .72rem; font-weight: 500;
+    }
+
+    /* ============================================================
+       TOAST
+    ============================================================ */
+    #toast {
+      position: fixed; bottom: 2rem; left: 50%; transform: translateX(-50%) translateY(80px);
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 30px; padding: .65rem 1.5rem;
+      font-size: .82rem; letter-spacing: .03em;
+      transition: transform .3s ease, opacity .3s;
+      z-index: 999; opacity: 0; pointer-events: none;
+      display: flex; align-items: center; gap: .5rem;
+    }
+    #toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+    #toast.success { border-color: var(--green); color: var(--green); }
+    #toast.error   { border-color: var(--red);   color: var(--red); }
+    #toast.info    { border-color: var(--blue);  color: var(--blue); }
+
+    /* ============================================================
+       DASHBOARD CARDS
+    ============================================================ */
+    .dashboard {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: .875rem; margin-bottom: 2rem;
+    }
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 1.25rem 1.5rem;
+      position: relative; overflow: hidden; transition: border-color .2s;
+    }
+    .card::before {
+      content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px;
+    }
+    .card.green::before  { background: var(--green); }
+    .card.red::before    { background: var(--red); }
+    .card.gold::before   { background: var(--gold); }
+    .card.blue::before   { background: var(--blue); }
+
+    .card-label {
+      font-size: .65rem; text-transform: uppercase;
+      letter-spacing: .1em; color: var(--sub); margin-bottom: .5rem;
+    }
+    .card-value {
+      font-family: var(--font-head); font-size: 1.7rem; line-height: 1.1;
+    }
+    .card.green .card-value { color: var(--green); }
+    .card.red   .card-value { color: var(--red); }
+    .card.gold  .card-value { color: var(--gold); }
+    .card.blue  .card-value { color: var(--blue); }
+
+    /* ============================================================
+       CHARTS
+    ============================================================ */
+    .charts-row {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;
+      margin-bottom: 2rem;
+    }
+    @media(max-width: 680px){ .charts-row { grid-template-columns: 1fr; } }
+
+    .chart-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 1.25rem;
+    }
+    .chart-label {
+      font-size: .68rem; text-transform: uppercase;
+      letter-spacing: .08em; color: var(--sub); margin-bottom: 1rem;
+    }
+    canvas { max-height: 220px; }
+
+    /* ============================================================
+       TABS
+    ============================================================ */
+    .tabs {
+      display: flex; gap: .2rem; margin-bottom: 1.5rem;
+      border-bottom: 1px solid var(--border);
+    }
+    .tab-btn {
+      background: none; border: none;
+      font-family: var(--font-mono); font-size: .75rem;
+      letter-spacing: .06em; text-transform: uppercase;
+      color: var(--sub); padding: .65rem 1rem; cursor: pointer;
+      border-bottom: 2px solid transparent; margin-bottom: -1px;
+      transition: color .15s, border-color .15s;
+    }
+    .tab-btn:hover  { color: var(--text); }
+    .tab-btn.active { color: var(--text); border-bottom-color: var(--text); }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    /* ============================================================
+       FORM CARDS
+    ============================================================ */
+    .form-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 1.25rem 1.5rem; margin-bottom: 1.5rem;
+    }
+    .form-title {
+      font-size: .68rem; text-transform: uppercase;
+      letter-spacing: .1em; color: var(--sub); margin-bottom: 1rem;
+    }
+    .form-row { display: flex; flex-wrap: wrap; gap: .75rem; align-items: flex-end; }
+    .field { display: flex; flex-direction: column; gap: .3rem; flex: 1; min-width: 130px; }
+    label { font-size: .68rem; letter-spacing: .06em; text-transform: uppercase; color: var(--sub); }
+
+    input, select {
+      background: var(--bg); border: 1px solid var(--border);
+      border-radius: 6px; color: var(--text);
+      font-family: var(--font-mono); font-size: .85rem;
+      padding: .55rem .75rem; outline: none; transition: border-color .15s;
+    }
+    input:focus, select:focus { border-color: var(--muted); }
+    input[type="date"]::-webkit-calendar-picker-indicator { filter: invert(.4); }
+
+    /* ============================================================
+       TABLE
+    ============================================================ */
+    .table-wrap {
+      overflow-x: auto; border: 1px solid var(--border);
+      border-radius: var(--radius);
+    }
+    table { width: 100%; border-collapse: collapse; font-size: .82rem; }
+    thead tr { background: var(--surface); border-bottom: 1px solid var(--border); }
+    th {
+      padding: .75rem 1rem; text-align: left;
+      font-size: .65rem; letter-spacing: .1em;
+      text-transform: uppercase; color: var(--sub); font-weight: 500;
+    }
+    td { padding: .7rem 1rem; border-bottom: 1px solid var(--border); }
+    tr:last-child td { border-bottom: none; }
+    tbody tr:hover td { background: rgba(255,255,255,.02); }
+
+    .empty-row td { text-align: center; color: var(--sub); padding: 2rem; }
+
+    /* badges */
+    .badge {
+      display: inline-block; padding: .15rem .55rem;
+      border-radius: 4px; font-size: .72rem; letter-spacing: .04em;
+    }
+    .cat-Food        { background: rgba(251,191,36,.15); color: var(--gold); }
+    .cat-Transport   { background: rgba(96,165,250,.15);  color: var(--blue); }
+    .cat-Housing     { background: rgba(52,211,153,.15);  color: var(--green); }
+    .cat-Health      { background: rgba(248,113,113,.15); color: var(--red); }
+    .cat-Education   { background: rgba(167,139,250,.15); color: var(--purple); }
+    .cat-Entertainment { background: rgba(251,191,36,.1); color: #fb923c; }
+    .cat-Shopping    { background: rgba(167,139,250,.15); color: var(--purple); }
+    .cat-Salary      { background: rgba(52,211,153,.15);  color: var(--green); }
+    .cat-Investment  { background: rgba(96,165,250,.15);  color: var(--blue); }
+    .cat-Other       { background: rgba(255,255,255,.06); color: var(--sub); }
+
+    .pos { color: var(--green); }
+    .neg { color: var(--red); }
+
+    /* AI-imported highlight */
+    .ai-imported td { background: rgba(52,211,153,.04) !important; }
+    .ai-tag {
+      display: inline-block; background: var(--green-bg); color: var(--green);
+      border-radius: 4px; font-size: .62rem; padding: .1rem .35rem;
+      margin-left: .35rem; vertical-align: middle; letter-spacing: .04em;
+    }
+    .recurring-tag {
+      display: inline-block; background: rgba(167,139,250,.15); color: var(--purple);
+      border-radius: 4px; font-size: .62rem; padding: .1rem .35rem;
+      margin-left: .35rem; vertical-align: middle;
+    }
+    .low-confidence {
+      display: inline-block; background: rgba(251,191,36,.15); color: var(--gold);
+      border-radius: 4px; font-size: .62rem; padding: .1rem .35rem;
+      margin-left: .35rem; vertical-align: middle;
+    }
+
+    /* animations */
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(8px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    .app { animation: fadeUp .35s ease; }
+    tr   { animation: fadeUp .2s ease; }
+  </style>
+</head>
+<body>
+<div class="app">
+
+  <!-- ═══════════════════════════ HEADER ═══════════════════════════ -->
+  <header>
+    <div>
+      <h1>Finance <span>AI</span></h1>
+      <div class="header-sub" id="today-label"></div>
+    </div>
+  </header>
+
+  <!-- ═══════════════════════════ AI IMPORT PANEL ═══════════════════ -->
+  <section class="ai-panel">
+    <div class="ai-panel-header">
+      <div class="ai-icon">✦</div>
+      <div>
+        <div class="ai-panel-title">Import with AI</div>
+        <div class="ai-panel-sub">Upload a bank statement or receipt — AI extracts transactions automatically</div>
+      </div>
+    </div>
+
+    <!-- Drop zone -->
+    <div class="upload-zone" id="upload-zone">
+      <input type="file" id="file-input" accept="image/*" multiple />
+      <div class="upload-icon">📎</div>
+      <div class="upload-text">
+        <strong>Click to upload</strong> or drag &amp; drop<br/>
+        PNG, JPG, WEBP — bank statements, receipts, screenshots
+      </div>
+    </div>
+
+    <!-- Image previews -->
+    <div id="preview-strip">
+      <!-- thumbnails injected by JS -->
+      <div class="preview-info" id="preview-info"></div>
+    </div>
+
+    <!-- Action row -->
+    <div class="ai-actions">
+      <button class="btn btn-primary" id="btn-analyze" onclick="analyzeImages()" disabled>
+        ✦ Analyze with AI
+      </button>
+      <button class="btn btn-secondary btn-sm" onclick="clearUpload()">Clear</button>
+
+      <!-- Loading indicator -->
+      <div id="ai-loading">
+        <div class="spinner"></div>
+        <span id="loading-text">Sending to AI…</span>
+      </div>
+    </div>
+
+    <!-- Results preview table -->
+    <div id="ai-result-area">
+      <div class="result-header">
+        <span class="result-title">Extracted transactions</span>
+        <span class="badge-count" id="result-count">0 found</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Description</th>
+              <th>Category</th>
+              <th>Type</th>
+              <th>Amount</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="ai-result-tbody"></tbody>
+        </table>
+      </div>
+      <div class="ai-actions" style="margin-top:.875rem;">
+        <button class="btn btn-primary" onclick="importAll()">↓ Import All</button>
+        <button class="btn btn-secondary btn-sm" onclick="clearResults()">Discard</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══════════════════════════ DASHBOARD ═══════════════════════ -->
+  <section class="dashboard">
+    <div class="card green">
+      <div class="card-label">Balance</div>
+      <div class="card-value" id="dash-balance">$0</div>
+    </div>
+    <div class="card green">
+      <div class="card-label">Total Income</div>
+      <div class="card-value" id="dash-income">$0</div>
+    </div>
+    <div class="card red">
+      <div class="card-label">Total Expenses</div>
+      <div class="card-value" id="dash-expenses">$0</div>
+    </div>
+    <div class="card blue">
+      <div class="card-label">Invested</div>
+      <div class="card-value" id="dash-invested">$0</div>
+    </div>
+    <div class="card gold" id="card-pl">
+      <div class="card-label">Investment P&amp;L</div>
+      <div class="card-value" id="dash-pl">$0</div>
+    </div>
+  </section>
+
+  <!-- ═══════════════════════════ CHARTS ═══════════════════════════ -->
+  <div class="charts-row">
+    <div class="chart-card">
+      <div class="chart-label">Expenses by Category</div>
+      <canvas id="chart-category"></canvas>
+    </div>
+    <div class="chart-card">
+      <div class="chart-label">Income vs Expenses (last 6 months)</div>
+      <canvas id="chart-monthly"></canvas>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════ TABS ═══════════════════════════ -->
+  <div class="tabs">
+    <button class="tab-btn active" data-tab="income">↑ Income</button>
+    <button class="tab-btn" data-tab="expenses">↓ Expenses</button>
+    <button class="tab-btn" data-tab="investments">◈ Investments</button>
+  </div>
+
+  <!-- ─── TAB: INCOME ─── -->
+  <div class="tab-panel active" id="tab-income">
+    <div class="form-card">
+      <div class="form-title">Add Income</div>
+      <div class="form-row">
+        <div class="field"><label>Date</label><input type="date" id="inc-date" /></div>
+        <div class="field"><label>Description</label><input type="text" id="inc-desc" placeholder="e.g. Salary" /></div>
+        <div class="field"><label>Category</label>
+          <select id="inc-cat">
+            <option value="Salary">Salary</option>
+            <option value="Investment">Investment</option>
+            <option value="Other">Other</option>
+          </select>
+        </div>
+        <div class="field"><label>Amount</label><input type="number" id="inc-amount" placeholder="0.00" min="0" step="0.01" /></div>
+        <button class="btn btn-primary" onclick="addIncome()">Add</button>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Date</th><th>Description</th><th>Category</th><th>Amount</th><th></th></tr></thead>
+        <tbody id="tbody-income"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ─── TAB: EXPENSES ─── -->
+  <div class="tab-panel" id="tab-expenses">
+    <div class="form-card">
+      <div class="form-title">Add Expense</div>
+      <div class="form-row">
+        <div class="field"><label>Date</label><input type="date" id="exp-date" /></div>
+        <div class="field"><label>Description</label><input type="text" id="exp-desc" placeholder="e.g. Groceries" /></div>
+        <div class="field"><label>Category</label>
+          <select id="exp-cat">
+            <option value="Food">Food</option>
+            <option value="Transport">Transport</option>
+            <option value="Housing">Housing</option>
+            <option value="Health">Health</option>
+            <option value="Education">Education</option>
+            <option value="Entertainment">Entertainment</option>
+            <option value="Shopping">Shopping</option>
+            <option value="Other">Other</option>
+          </select>
+        </div>
+        <div class="field"><label>Amount</label><input type="number" id="exp-amount" placeholder="0.00" min="0" step="0.01" /></div>
+        <button class="btn btn-primary" onclick="addExpense()">Add</button>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Date</th><th>Description</th><th>Category</th><th>Amount</th><th></th></tr></thead>
+        <tbody id="tbody-expenses"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ─── TAB: INVESTMENTS ─── -->
+  <div class="tab-panel" id="tab-investments">
+    <div class="form-card">
+      <div class="form-title">Add Investment</div>
+      <div class="form-row">
+        <div class="field"><label>Asset</label><input type="text" id="inv-name" placeholder="e.g. AAPL, Bitcoin" /></div>
+        <div class="field"><label>Cost Basis</label><input type="number" id="inv-cost" placeholder="0.00" min="0" step="0.01" /></div>
+        <div class="field"><label>Current Value</label><input type="number" id="inv-current" placeholder="0.00" min="0" step="0.01" /></div>
+        <button class="btn btn-primary" onclick="addInvestment()">Add</button>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Asset</th><th>Cost Basis</th><th>Current</th><th>P&amp;L</th><th></th></tr></thead>
+        <tbody id="tbody-investments"></tbody>
+      </table>
+    </div>
+  </div>
+
+</div><!-- /app -->
+
+<!-- ═══════════════════════════ TOAST ═══════════════════════════ -->
+<div id="toast"></div>
+
+<!-- ═══════════════════════════ JS ═══════════════════════════════ -->
+<script>
+/* ================================================================
+   FINANCE AI — frontend logic
+   Structure:
+     1. Storage helpers
+     2. State
+     3. Utilities
+     4. Dashboard + Charts
+     5. Income CRUD
+     6. Expenses CRUD
+     7. Investments CRUD
+     8. AI Import flow
+     9. Tabs
+    10. Init
+================================================================ */
+
+// ── 1. STORAGE ───────────────────────────────────────────────────
+const KEYS = { income: 'fai_income', expenses: 'fai_expenses', investments: 'fai_investments' };
+
+const load  = (k)    => { try { return JSON.parse(localStorage.getItem(k)) || []; } catch { return []; } };
+const save  = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+
+// ── 2. STATE ─────────────────────────────────────────────────────
+const state = {
+  income:      load(KEYS.income),
+  expenses:    load(KEYS.expenses),
+  investments: load(KEYS.investments),
+};
+
+// Pending AI transactions (before user confirms import)
+let pendingAI = [];
+// Files staged for upload
+let stagedFiles = [];
+
+// ── 3. UTILITIES ─────────────────────────────────────────────────
+const uid   = () => Date.now().toString(36) + Math.random().toString(36).slice(2);
+const usd   = (v) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(v);
+const today = () => new Date().toISOString().slice(0, 10);
+
+function fmtDate(iso) {
+  if (!iso) return '—';
+  const [y, m, d] = iso.split('-');
+  return `${m}/${d}/${y}`;
+}
+
+// ── 4. DASHBOARD + CHARTS ─────────────────────────────────────────
+let chartCategory = null;
+let chartMonthly  = null;
+
+function refreshDashboard() {
+  const totalIncome    = state.income.reduce((s, i) => s + i.amount, 0);
+  const totalExpenses  = state.expenses.reduce((s, e) => s + e.amount, 0);
+  const balance        = totalIncome - totalExpenses;
+  const totalInvested  = state.investments.reduce((s, i) => s + i.cost, 0);
+  const totalCurrent   = state.investments.reduce((s, i) => s + i.current, 0);
+  const pl             = totalCurrent - totalInvested;
+
+  document.getElementById('dash-balance').textContent  = usd(balance);
+  document.getElementById('dash-income').textContent   = usd(totalIncome);
+  document.getElementById('dash-expenses').textContent = usd(totalExpenses);
+  document.getElementById('dash-invested').textContent = usd(totalInvested);
+  document.getElementById('dash-pl').textContent       = usd(pl);
+
+  const cardPl = document.getElementById('card-pl');
+  cardPl.className = 'card ' + (pl >= 0 ? 'gold' : 'red');
+
+  buildCategoryChart();
+  buildMonthlyChart();
+}
+
+function buildCategoryChart() {
+  // Group expenses by category
+  const groups = {};
+  state.expenses.forEach(e => { groups[e.category] = (groups[e.category] || 0) + e.amount; });
+
+  const labels = Object.keys(groups);
+  const values = Object.values(groups);
+
+  const COLORS = ['#fbbf24','#60a5fa','#34d399','#f87171','#a78bfa','#fb923c','#e879f9','#38bdf8'];
+
+  const ctx = document.getElementById('chart-category').getContext('2d');
+  if (chartCategory) chartCategory.destroy();
+
+  if (labels.length === 0) {
+    // blank state
+    chartCategory = new Chart(ctx, {
+      type: 'doughnut',
+      data: { labels: ['No data'], datasets: [{ data: [1], backgroundColor: ['#22252f'], borderWidth: 0 }] },
+      options: { plugins: { legend: { display: false } }, cutout: '70%' }
+    });
+    return;
+  }
+
+  chartCategory = new Chart(ctx, {
+    type: 'doughnut',
+    data: {
+      labels,
+      datasets: [{
+        data: values,
+        backgroundColor: COLORS.slice(0, labels.length),
+        borderWidth: 0,
+        hoverOffset: 8,
+      }]
+    },
+    options: {
+      cutout: '65%',
+      plugins: {
+        legend: {
+          position: 'bottom',
+          labels: { color: '#6b7080', font: { family: 'DM Mono', size: 11 }, boxWidth: 10, padding: 12 }
+        }
+      }
+    }
+  });
+}
+
+function buildMonthlyChart() {
+  // Build last 6 months labels
+  const now    = new Date();
+  const months = [];
+  for (let i = 5; i >= 0; i--) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    months.push({ label: d.toLocaleString('en-US', { month: 'short' }), year: d.getFullYear(), month: d.getMonth() });
+  }
+
+  const incomeData   = months.map(m => state.income.filter(e => {
+    const d = new Date(e.date); return d.getFullYear() === m.year && d.getMonth() === m.month;
+  }).reduce((s, e) => s + e.amount, 0));
+
+  const expenseData  = months.map(m => state.expenses.filter(e => {
+    const d = new Date(e.date); return d.getFullYear() === m.year && d.getMonth() === m.month;
+  }).reduce((s, e) => s + e.amount, 0));
+
+  const ctx = document.getElementById('chart-monthly').getContext('2d');
+  if (chartMonthly) chartMonthly.destroy();
+
+  chartMonthly = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: months.map(m => m.label),
+      datasets: [
+        {
+          label: 'Income',
+          data: incomeData,
+          backgroundColor: 'rgba(52,211,153,.45)',
+          borderColor: 'rgba(52,211,153,.8)',
+          borderWidth: 1,
+          borderRadius: 4,
+        },
+        {
+          label: 'Expenses',
+          data: expenseData,
+          backgroundColor: 'rgba(248,113,113,.4)',
+          borderColor: 'rgba(248,113,113,.75)',
+          borderWidth: 1,
+          borderRadius: 4,
+        }
+      ]
+    },
+    options: {
+      plugins: {
+        legend: { labels: { color: '#6b7080', font: { family: 'DM Mono', size: 11 }, boxWidth: 10 } }
+      },
+      scales: {
+        x: { grid: { color: '#22252f' }, ticks: { color: '#6b7080', font: { family: 'DM Mono' } } },
+        y: { grid: { color: '#22252f' }, ticks: { color: '#6b7080', font: { family: 'DM Mono' } } }
+      }
+    }
+  });
+}
+
+// ── 5. INCOME CRUD ───────────────────────────────────────────────
+function addIncome(prefill = null) {
+  const date   = prefill ? prefill.date   : document.getElementById('inc-date').value;
+  const desc   = prefill ? prefill.desc   : document.getElementById('inc-desc').value.trim();
+  const cat    = prefill ? prefill.cat    : document.getElementById('inc-cat').value;
+  const amount = prefill ? prefill.amount : parseFloat(document.getElementById('inc-amount').value);
+  const aiMeta = prefill ? prefill.aiMeta : null;
+
+  if (!date || !desc || isNaN(amount) || amount <= 0) {
+    if (!prefill) toast('Please fill all fields correctly.', 'error');
+    return false;
+  }
+
+  state.income.push({ id: uid(), date, desc, category: cat, amount, aiImported: !!aiMeta, recurring: aiMeta?.recurring || false });
+  save(KEYS.income, state.income);
+
+  if (!prefill) {
+    document.getElementById('inc-desc').value   = '';
+    document.getElementById('inc-amount').value = '';
+  }
+
+  renderIncome();
+  refreshDashboard();
+  return true;
+}
+
+function removeIncome(id) {
+  state.income = state.income.filter(e => e.id !== id);
+  save(KEYS.income, state.income);
+  renderIncome(); refreshDashboard();
+}
+
+function renderIncome() {
+  const tbody = document.getElementById('tbody-income');
+  const items = [...state.income].sort((a, b) => b.date.localeCompare(a.date));
+
+  if (items.length === 0) {
+    tbody.innerHTML = '<tr class="empty-row"><td colspan="5">No income recorded yet.</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = items.map(e => `
+    <tr class="${e.aiImported ? 'ai-imported' : ''}">
+      <td>${fmtDate(e.date)}</td>
+      <td>${e.desc}${e.aiImported ? '<span class="ai-tag">AI</span>' : ''}${e.recurring ? '<span class="recurring-tag">↺ recurring</span>' : ''}</td>
+      <td><span class="badge cat-${e.category}">${e.category}</span></td>
+      <td class="pos">${usd(e.amount)}</td>
+      <td><button class="btn btn-danger" onclick="removeIncome('${e.id}')">✕</button></td>
+    </tr>
+  `).join('');
+}
+
+// ── 6. EXPENSES CRUD ─────────────────────────────────────────────
+function addExpense(prefill = null) {
+  const date   = prefill ? prefill.date   : document.getElementById('exp-date').value;
+  const desc   = prefill ? prefill.desc   : document.getElementById('exp-desc').value.trim();
+  const cat    = prefill ? prefill.cat    : document.getElementById('exp-cat').value;
+  const amount = prefill ? prefill.amount : parseFloat(document.getElementById('exp-amount').value);
+  const aiMeta = prefill ? prefill.aiMeta : null;
+
+  if (!date || !desc || isNaN(amount) || amount <= 0) {
+    if (!prefill) toast('Please fill all fields correctly.', 'error');
+    return false;
+  }
+
+  state.expenses.push({ id: uid(), date, desc, category: cat, amount, aiImported: !!aiMeta, recurring: aiMeta?.recurring || false });
+  save(KEYS.expenses, state.expenses);
+
+  if (!prefill) {
+    document.getElementById('exp-desc').value   = '';
+    document.getElementById('exp-amount').value = '';
+  }
+
+  renderExpenses();
+  refreshDashboard();
+  return true;
+}
+
+function removeExpense(id) {
+  state.expenses = state.expenses.filter(e => e.id !== id);
+  save(KEYS.expenses, state.expenses);
+  renderExpenses(); refreshDashboard();
+}
+
+function renderExpenses() {
+  const tbody = document.getElementById('tbody-expenses');
+  const items = [...state.expenses].sort((a, b) => b.date.localeCompare(a.date));
+
+  if (items.length === 0) {
+    tbody.innerHTML = '<tr class="empty-row"><td colspan="5">No expenses recorded yet.</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = items.map(e => `
+    <tr class="${e.aiImported ? 'ai-imported' : ''}">
+      <td>${fmtDate(e.date)}</td>
+      <td>${e.desc}${e.aiImported ? '<span class="ai-tag">AI</span>' : ''}${e.recurring ? '<span class="recurring-tag">↺ recurring</span>' : ''}</td>
+      <td><span class="badge cat-${e.category}">${e.category}</span></td>
+      <td class="neg">${usd(e.amount)}</td>
+      <td><button class="btn btn-danger" onclick="removeExpense('${e.id}')">✕</button></td>
+    </tr>
+  `).join('');
+}
+
+// ── 7. INVESTMENTS CRUD ──────────────────────────────────────────
+function addInvestment() {
+  const name    = document.getElementById('inv-name').value.trim();
+  const cost    = parseFloat(document.getElementById('inv-cost').value);
+  const current = parseFloat(document.getElementById('inv-current').value);
+
+  if (!name || isNaN(cost) || cost <= 0 || isNaN(current)) {
+    toast('Please fill all investment fields.', 'error');
+    return;
+  }
+
+  state.investments.push({ id: uid(), name, cost, current });
+  save(KEYS.investments, state.investments);
+
+  document.getElementById('inv-name').value    = '';
+  document.getElementById('inv-cost').value    = '';
+  document.getElementById('inv-current').value = '';
+
+  renderInvestments();
+  refreshDashboard();
+}
+
+function removeInvestment(id) {
+  state.investments = state.investments.filter(e => e.id !== id);
+  save(KEYS.investments, state.investments);
+  renderInvestments(); refreshDashboard();
+}
+
+function renderInvestments() {
+  const tbody = document.getElementById('tbody-investments');
+
+  if (state.investments.length === 0) {
+    tbody.innerHTML = '<tr class="empty-row"><td colspan="5">No investments recorded yet.</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = state.investments.map(i => {
+    const pl    = i.current - i.cost;
+    const pct   = i.cost > 0 ? ((pl / i.cost) * 100).toFixed(1) : '0.0';
+    const cls   = pl >= 0 ? 'pos' : 'neg';
+    const sign  = pl >= 0 ? '+' : '';
+    return `
+      <tr>
+        <td><strong>${i.name}</strong></td>
+        <td>${usd(i.cost)}</td>
+        <td>${usd(i.current)}</td>
+        <td class="${cls}">${sign}${usd(pl)} <small>(${sign}${pct}%)</small></td>
+        <td><button class="btn btn-danger" onclick="removeInvestment('${i.id}')">✕</button></td>
+      </tr>
+    `;
+  }).join('');
+}
+
+// ── 8. AI IMPORT FLOW ────────────────────────────────────────────
+
+/*
+ * 8a. File staging
+ */
+const fileInput   = document.getElementById('file-input');
+const uploadZone  = document.getElementById('upload-zone');
+const previewStrip = document.getElementById('preview-strip');
+const btnAnalyze  = document.getElementById('btn-analyze');
+
+fileInput.addEventListener('change', (e) => handleFiles(e.target.files));
+
+// Drag and drop support
+uploadZone.addEventListener('dragover',  (e) => { e.preventDefault(); uploadZone.classList.add('drag-over'); });
+uploadZone.addEventListener('dragleave', ()  => uploadZone.classList.remove('drag-over'));
+uploadZone.addEventListener('drop',      (e) => { e.preventDefault(); uploadZone.classList.remove('drag-over'); handleFiles(e.dataTransfer.files); });
+
+function handleFiles(files) {
+  const imageFiles = Array.from(files).filter(f => f.type.startsWith('image/'));
+  if (imageFiles.length === 0) { toast('Please upload image files only (PNG, JPG, WEBP).', 'error'); return; }
+
+  // Limit to 5 images
+  const toAdd = imageFiles.slice(0, 5 - stagedFiles.length);
+  stagedFiles.push(...toAdd);
+  renderPreviews();
+  btnAnalyze.disabled = false;
+}
+
+function renderPreviews() {
+  previewStrip.innerHTML = '';
+  if (stagedFiles.length === 0) {
+    previewStrip.classList.remove('visible');
+    btnAnalyze.disabled = true;
+    return;
+  }
+
+  previewStrip.classList.add('visible');
+
+  stagedFiles.forEach((file, idx) => {
+    const thumb = document.createElement('div');
+    thumb.className = 'preview-thumb';
+    const img = document.createElement('img');
+    img.src = URL.createObjectURL(file);
+
+    const btn = document.createElement('button');
+    btn.className = 'remove-img';
+    btn.innerHTML = '✕';
+    btn.onclick = () => { stagedFiles.splice(idx, 1); renderPreviews(); };
+
+    thumb.appendChild(img);
+    thumb.appendChild(btn);
+    previewStrip.appendChild(thumb);
+  });
+
+  const info = document.createElement('div');
+  info.className = 'preview-info';
+  info.textContent = `${stagedFiles.length} image${stagedFiles.length > 1 ? 's' : ''} ready`;
+  previewStrip.appendChild(info);
+}
+
+function clearUpload() {
+  stagedFiles = [];
+  fileInput.value = '';
+  renderPreviews();
+  clearResults();
+}
+
+/*
+ * 8b. Send to backend
+ */
+async function analyzeImages() {
+  if (stagedFiles.length === 0) { toast('No images to analyze.', 'error'); return; }
+
+  setLoading(true, 'Sending to AI…');
+  clearResults();
+
+  // Process images one by one and merge results
+  let allTransactions = [];
+
+  for (let i = 0; i < stagedFiles.length; i++) {
+    const file = stagedFiles[i];
+    setLoading(true, `Analyzing image ${i + 1} of ${stagedFiles.length}…`);
+
+    try {
+      const base64 = await fileToBase64(file);
+
+      const res = await fetch('/api/analyze', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ imageBase64: base64, mimeType: file.type }),
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        toast(`Error on image ${i + 1}: ${data.error || 'Unknown error'}`, 'error');
+        continue;
+      }
+
+      if (Array.isArray(data.transactions)) {
+        allTransactions = allTransactions.concat(data.transactions);
+      }
+
+    } catch (err) {
+      console.error(err);
+      toast(`Network error on image ${i + 1}. Check your connection.`, 'error');
+    }
+  }
+
+  setLoading(false);
+
+  if (allTransactions.length === 0) {
+    toast('No transactions found in the uploaded images.', 'info');
+    return;
+  }
+
+  pendingAI = allTransactions;
+  renderAIResults(allTransactions);
+  toast(`Found ${allTransactions.length} transaction${allTransactions.length > 1 ? 's' : ''}. Review and import.`, 'success');
+}
+
+/*
+ * 8c. Render AI result table (with editable cells for user review)
+ */
+function renderAIResults(transactions) {
+  const area  = document.getElementById('ai-result-area');
+  const tbody = document.getElementById('ai-result-tbody');
+  const count = document.getElementById('result-count');
+
+  count.textContent = `${transactions.length} found`;
+  area.classList.add('visible');
+
+  const CATEGORIES = ['Food','Transport','Housing','Health','Education','Entertainment','Shopping','Salary','Investment','Other'];
+
+  tbody.innerHTML = transactions.map((t, idx) => {
+    const lowConf = (t.confidence || 1) < 0.7;
+    const catOptions = CATEGORIES.map(c => `<option value="${c}" ${c === t.category ? 'selected' : ''}>${c}</option>`).join('');
+
+    return `
+      <tr id="ai-row-${idx}">
+        <td><input type="date" value="${t.date || today()}" onchange="pendingAI[${idx}].date=this.value" style="padding:.3rem .5rem;font-size:.78rem;width:130px;" /></td>
+        <td><input type="text" value="${t.description || ''}" onchange="pendingAI[${idx}].description=this.value" style="padding:.3rem .5rem;font-size:.78rem;width:160px;" /></td>
+        <td>
+          <select onchange="pendingAI[${idx}].category=this.value" style="padding:.3rem .5rem;font-size:.78rem;">
+            ${catOptions}
+          </select>
+          ${lowConf ? '<span class="low-confidence">⚠ low conf</span>' : ''}
+          ${t.recurring ? '<span class="recurring-tag">↺</span>' : ''}
+        </td>
+        <td>
+          <select onchange="pendingAI[${idx}].type=this.value" style="padding:.3rem .5rem;font-size:.78rem;">
+            <option value="expense" ${t.type === 'expense' ? 'selected' : ''}>Expense</option>
+            <option value="income"  ${t.type === 'income'  ? 'selected' : ''}>Income</option>
+          </select>
+        </td>
+        <td><input type="number" value="${t.amount}" onchange="pendingAI[${idx}].amount=parseFloat(this.value)" style="padding:.3rem .5rem;font-size:.78rem;width:100px;" /></td>
+        <td>
+          <button class="btn btn-danger" onclick="removeAIRow(${idx})">✕</button>
+        </td>
+      </tr>
+    `;
+  }).join('');
+}
+
+function removeAIRow(idx) {
+  pendingAI.splice(idx, 1);
+  if (pendingAI.length === 0) { clearResults(); return; }
+  renderAIResults(pendingAI);
+}
+
+/*
+ * 8d. Import confirmed transactions
+ */
+function importAll() {
+  if (pendingAI.length === 0) return;
+
+  let imported = 0;
+  pendingAI.forEach(t => {
+    const aiMeta = { recurring: t.recurring || false };
+    if (t.type === 'income') {
+      addIncome({ date: t.date, desc: t.description || 'Imported', cat: t.category, amount: t.amount, aiMeta });
+    } else {
+      addExpense({ date: t.date, desc: t.description || 'Imported', cat: t.category, amount: t.amount, aiMeta });
+    }
+    imported++;
+  });
+
+  // Switch to the appropriate tab for feedback
+  const hasExpenses = pendingAI.some(t => t.type === 'expense');
+  activateTab(hasExpenses ? 'expenses' : 'income');
+
+  clearResults();
+  clearUpload();
+  toast(`✓ ${imported} transaction${imported > 1 ? 's' : ''} imported successfully!`, 'success');
+}
+
+function clearResults() {
+  pendingAI = [];
+  document.getElementById('ai-result-area').classList.remove('visible');
+  document.getElementById('ai-result-tbody').innerHTML = '';
+}
+
+// ── 8e. Helpers ──────────────────────────────────────────────────
+
+/** Convert File → base64 string (without data: prefix) */
+function fileToBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload  = () => resolve(reader.result.split(',')[1]);
+    reader.onerror = () => reject(new Error('Failed to read file'));
+    reader.readAsDataURL(file);
+  });
+}
+
+function setLoading(on, message = '') {
+  const el   = document.getElementById('ai-loading');
+  const text = document.getElementById('loading-text');
+  btnAnalyze.disabled = on;
+  if (on) { el.classList.add('visible'); text.textContent = message; }
+  else    { el.classList.remove('visible'); }
+}
+
+// ── TOAST ────────────────────────────────────────────────────────
+let toastTimer;
+function toast(message, type = 'info') {
+  const el = document.getElementById('toast');
+  el.textContent = message;
+  el.className = `show ${type}`;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.className = type; }, 3800);
+}
+
+// ── 9. TABS ──────────────────────────────────────────────────────
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => activateTab(btn.dataset.tab));
+});
+
+function activateTab(name) {
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === 'tab-' + name));
+}
+
+// ── 10. INIT ─────────────────────────────────────────────────────
+(function init() {
+  // Set default dates
+  [document.getElementById('inc-date'), document.getElementById('exp-date')].forEach(el => el.value = today());
+
+  // Date label
+  document.getElementById('today-label').textContent =
+    new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+
+  renderIncome();
+  renderExpenses();
+  renderInvestments();
+  refreshDashboard();
+})();
+</script>
+</body>
+</html>

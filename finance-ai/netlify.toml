@@ -1,0 +1,20 @@
+# ============================================================
+# FILE: netlify.toml
+# PURPOSE: Tells Netlify where to find functions and
+#          configures the /api redirect so the frontend
+#          can call /.netlify/functions/analyze easily.
+# ============================================================
+
+[build]
+  # Where your HTML/JS lives (root of project)
+  publish = "public"
+
+  # Where serverless functions live
+  functions = "netlify/functions"
+
+# Optional: redirect /api/analyze → /.netlify/functions/analyze
+# Makes URLs cleaner in the frontend
+[[redirects]]
+  from = "/api/analyze"
+  to   = "/.netlify/functions/analyze"
+  status = 200
